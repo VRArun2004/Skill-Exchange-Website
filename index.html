@@ -1,0 +1,168 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SkillSwap</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>SkillSwap</h1>
+
+    <form id="register-form">
+      <input type="text" id="username" placeholder="Username" required>
+      <input type="email" id="email" placeholder="Email" required>
+      <div class="password-wrapper">
+        <input type="password" id="password" placeholder="Password" required>
+        <button type="button" id="toggle-password">Show</button>
+      </div>
+      <button type="submit">Register</button>
+    </form>
+
+    <h2>Login</h2>
+    <form id="login-form">
+      <input type="email" id="login-email" placeholder="Email" required>
+      <input type="password" id="login-password" placeholder="Password" required>
+      <button type="submit">Login</button>
+    </form>
+
+    <h2>Update Skills</h2>
+    <form id="skills-form">
+      <input type="email" id="skills-email" placeholder="Your Email" required>
+      <input type="text" id="skills-offered" placeholder="Skills You Offer (comma-separated)" required>
+      <input type="text" id="skills-wanted" placeholder="Skills You Want (comma-separated)" required>
+      <button type="submit">Update Skills</button>
+    </form>
+
+    <h2>Find Matches</h2>
+    <form id="match-form">
+      <input type="email" id="match-email" placeholder="Your Email" required>
+      <button type="submit">Find Matches</button>
+    </form>
+
+    <h2>All Users</h2>
+    <div id="users"></div>
+
+    <h2>Matches</h2>
+    <div id="matches"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('register-form');
+    const togglePassword = document.getElementById('toggle-password');
+    const passwordInput = document.getElementById('password');
+
+    togglePassword.addEventListener('click', () => {
+      passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+      togglePassword.textContent = passwordInput.type === 'password' ? 'Show' : 'Hide';
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+
+      const res = await fetch('http://localhost:3000/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        alert('Registered!');
+        loadUsers();
+      } else {
+        alert('Error: ' + data.error);
+      }
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      const res = await fetch('http://localhost:3000/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await res.json();
+      if (res.ok) alert("Welcome, " + data.user.username);
+      else alert("Login failed: " + data.error);
+    });
+
+    document.getElementById('skills-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('skills-email').value;
+      const offered = document.getElementById('skills-offered').value.split(',').map(x => x.trim());
+      const wanted = document.getElementById('skills-wanted').value.split(',').map(x => x.trim());
+
+      const res = await fetch('http://localhost:3000/api/update-skills', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, skillsOffered: offered, skillsWanted: wanted })
+      });
+
+      const data = await res.json();
+      alert(data.message);
+      loadUsers();
+    });
+
+    document.getElementById('match-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('match-email').value;
+
+      try {
+        const res = await fetch('http://localhost:3000/api/match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+
+        const matches = await res.json();
+        const div = document.getElementById('matches');
+        div.innerHTML = '';
+
+        if (matches.error) {
+          div.textContent = matches.error;
+          return;
+        }
+
+        matches.forEach(match => {
+          div.innerHTML += `
+            <div>
+              <strong>${match.username}</strong><br>
+              Offers: ${match.skillsOffered.join(', ')}<br>
+              Wants: ${match.skillsWanted.join(', ')}
+            </div><hr>
+          `;
+        });
+      } catch (err) {
+        alert("Network error: " + err.message);
+      }
+    });
+
+    async function loadUsers() {
+      const res = await fetch('http://localhost:3000/api/users');
+      const users = await res.json();
+      const div = document.getElementById('users');
+      div.innerHTML = '';
+      users.forEach(user => {
+        div.innerHTML += `
+          <div>
+            <strong>${user.username}</strong><br>
+            Offers: ${user.skillsOffered.join(', ')}<br>
+            Wants: ${user.skillsWanted.join(', ')}
+          </div><hr>
+        `;
+      });
+    }
+
+    loadUsers();
+  </script>
+</body>
+</html>
